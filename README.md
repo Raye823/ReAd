@@ -10,7 +10,7 @@ This is the code for our www 2026 paper: **ReAd: Retrieve-then-Adapt: Retrieval-
 
 This project uses the following versions of Python and PyTorch:
 
-- **Python**: >3
+- **Python**: python==3.11.2
 - **PyTorch**: torch==2.5.1+cu124
 
 For a more detailed list of dependencies, please refer to the `requirements.txt` file.
