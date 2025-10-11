@@ -1,4 +1,3 @@
-# NewModel (SASRec) Configuration for ML-100K
 # model config
 hidden_size: 64              # (int) The number of features in the hidden state
 n_heads: 2                   # (int) The number of attention heads

@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
-# @Time    : 2025/1/10
-# @Author  : Xinping Zhao
+
 
 """
 TTARArec utility functions for evaluation and inference

@@ -1,11 +1,3 @@
-# @Time   : 2020/9/16
-# @Author : Yushuo Chen
-# @Email  : chenyushuo@ruc.edu.cn
-
-# UPDATE:
-# @Time   : 2020/9/16
-# @Author : Yushuo Chen
-# @Email  : chenyushuo@ruc.edu.cn
 
 """
 recbole.data.sequential_dataset

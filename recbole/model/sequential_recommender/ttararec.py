@@ -1,7 +1,4 @@
 # -*- coding: utf-8 -*-
-# @Time    : 2025/1/1
-# @Author  : Xinping Zhao
-# @Email   : zhaoxinping@stu.hit.edu.cn
 
 """
 TTARArec (Test-Time Adaptive Retrieval Augmented Recommender)

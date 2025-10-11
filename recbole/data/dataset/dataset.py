@@ -1,11 +1,4 @@
-# @Time   : 2020/6/28
-# @Author : Yupeng Hou
-# @Email  : houyupeng@ruc.edu.cn
 
-# UPDATE:
-# @Time   : 2020/10/28 2020/10/13, 2020/11/10
-# @Author : Yupeng Hou, Xingyu Pan, Yushuo Chen
-# @Email  : houyupeng@ruc.edu.cn, panxy@ruc.edu.cn, chenyushuo@ruc.edu.cn
 
 """
 recbole.data.dataset

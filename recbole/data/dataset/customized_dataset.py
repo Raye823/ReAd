@@ -1,6 +1,4 @@
-# @Time   : 2020/10/19
-# @Author : Yupeng Hou
-# @Email  : houyupeng@ruc.edu.cn
+
 
 """
 recbole.data.customized_dataset
