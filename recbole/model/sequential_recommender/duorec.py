@@ -11,14 +11,6 @@ from recbole.model.loss import BPRLoss
 
 
 class DuoRec(SequentialRecommender):
-    r"""
-    SASRec is the first sequential recommender based on self-attentive mechanism.
-
-    NOTE:
-        In the author's implementation, the Point-Wise Feed-Forward Network (PFFN) is implemented
-        by CNN with 1x1 kernel. In this implementation, we follows the original BERT implementation
-        using Fully Connected Layer to implement the PFFN.
-    """
 
     def __init__(self, config, dataset):
         super(DuoRec, self).__init__(config, dataset)
@@ -27,7 +19,7 @@ class DuoRec(SequentialRecommender):
         self.n_layers = config['n_layers']
         self.n_heads = config['n_heads']
         self.hidden_size = config['hidden_size']  # same as embedding_size
-        self.inner_size = config['inner_size']  # the dimensionality in feed-forward layer
+        self.inner_size = config['inner_size']  
         self.hidden_dropout_prob = config['hidden_dropout_prob']
         self.attn_dropout_prob = config['attn_dropout_prob']
         self.hidden_act = config['hidden_act']
@@ -77,8 +69,6 @@ class DuoRec(SequentialRecommender):
     def _init_weights(self, module):
         """ Initialize the weights """
         if isinstance(module, (nn.Linear, nn.Embedding)):
-            # Slightly different from the TF version which uses truncated_normal for initialization
-            # cf https://github.com/pytorch/pytorch/pull/5617
             module.weight.data.normal_(mean=0.0, std=self.initializer_range)
             # module.weight.data = self.truncated_normal_(tensor=module.weight.data, mean=0, std=self.initializer_range)
         elif isinstance(module, nn.LayerNorm):
@@ -217,10 +207,6 @@ class DuoRec(SequentialRecommender):
         return mask
 
     def info_nce(self, z_i, z_j, temp, batch_size, sim='dot'):
-        """
-        We do not sample negative examples explicitly.
-        Instead, given a positive pair, similar to (Chen et al., 2017), we treat the other 2(N − 1) augmented examples within a minibatch as negative examples.
-        """
         N = 2 * batch_size
     
         z = torch.cat((z_i, z_j), dim=0)
@@ -245,10 +231,6 @@ class DuoRec(SequentialRecommender):
         return logits, labels
 
     def decompose(self, z_i, z_j, origin_z, batch_size):
-        """
-        We do not sample negative examples explicitly.
-        Instead, given a positive pair, similar to (Chen et al., 2017), we treat the other 2(N − 1) augmented examples within a minibatch as negative examples.
-        """
         N = 2 * batch_size
     
         z = torch.cat((z_i, z_j), dim=0)

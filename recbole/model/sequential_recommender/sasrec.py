@@ -10,15 +10,6 @@ from recbole.model.loss import BPRLoss
 
 
 class SASRec(SequentialRecommender):
-    r"""
-    SASRec is the first sequential recommender based on self-attentive mechanism.
-
-    NOTE:
-        In the author's implementation, the Point-Wise Feed-Forward Network (PFFN) is implemented
-        by CNN with 1x1 kernel. In this implementation, we follows the original BERT implementation
-        using Fully Connected Layer to implement the PFFN.
-    """
-
     def __init__(self, config, dataset):
         super(SASRec, self).__init__(config, dataset)
 
