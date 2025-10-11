@@ -1,17 +1,5 @@
 # -*- coding: utf-8 -*-
 
-"""
-SASRec
-################################################
-
-Reference:
-    Wang-Cheng Kang et al. "Self-Attentive Sequential Recommendation." in ICDM 2018.
-
-Reference:
-    https://github.com/kang205/SASRec
-
-"""
-
 import torch
 from torch import nn
 import numpy as np
@@ -81,8 +69,6 @@ class SASRec(SequentialRecommender):
     def _init_weights(self, module):
         """Initialize the weights"""
         if isinstance(module, (nn.Linear, nn.Embedding)):
-            # Slightly different from the TF version which uses truncated_normal for initialization
-            # cf https://github.com/pytorch/pytorch/pull/5617
             module.weight.data.normal_(mean=0.0, std=self.initializer_range)
         elif isinstance(module, nn.LayerNorm):
             module.bias.data.zero_()
@@ -128,18 +114,10 @@ class SASRec(SequentialRecommender):
         return extended_attention_mask
 
     def calculate_loss(self, interaction):
-        """Calculate loss - 完全对齐 TTA4SR（对所有位置计算损失）
-        
-        TTA4SR 训练方式:
-        - input_ids:  [i1, i2, i3, i4]
-        - target_pos: [i2, i3, i4, i5]  # 右移一位
-        - 对每个位置都计算损失
-        """
         item_seq = interaction[self.ITEM_SEQ]  # [B, L]
         item_seq_len = interaction[self.ITEM_SEQ_LEN]  # [B]
         pos_item = interaction[self.POS_ITEM_ID]  # [B]
         
-        # 获取所有位置的输出 [B, L, H]
         position_ids = torch.arange(item_seq.size(1), dtype=torch.long, device=item_seq.device)
         position_ids = position_ids.unsqueeze(0).expand_as(item_seq)
         position_embedding = self.position_embedding(position_ids)
@@ -155,30 +133,23 @@ class SASRec(SequentialRecommender):
         
         batch_size, seq_len = item_seq.shape
         
-        # 🔧 构造所有位置的 targets (对齐 TTA4SR)
-        # target_pos[i] = input_ids[i+1]
         pos_targets = torch.zeros_like(item_seq)  # [B, L]
         
         for b in range(batch_size):
             actual_len = item_seq_len[b].item()
             if actual_len > 0:
-                # 复制右移的序列
                 if actual_len > 1:
                     pos_targets[b, :actual_len-1] = item_seq[b, 1:actual_len]
-                # 最后一个有效位置的 target 是 pos_item
                 pos_targets[b, actual_len-1] = pos_item[b]
         
-        # 负采样：为每个有效位置采样负样本
         neg_targets = torch.zeros_like(pos_targets)
         
         for b in range(batch_size):
             actual_len = item_seq_len[b].item()
             if actual_len > 0:
-                # 用户的完整序列（包括 target）
                 user_hist = set(item_seq[b, :actual_len].cpu().tolist())
                 user_hist.add(pos_item[b].item())
                 
-                # 为每个有效位置采样
                 for i in range(actual_len):
                     while True:
                         neg = np.random.randint(1, self.n_items)
@@ -188,23 +159,18 @@ class SASRec(SequentialRecommender):
         
         neg_targets = neg_targets.to(item_seq.device)
         
-        # 计算损失 (与 TTA4SR trainers.py cross_entropy 完全一致)
         pos_emb = self.item_embedding(pos_targets)  # [B, L, H]
         neg_emb = self.item_embedding(neg_targets)  # [B, L, H]
         
-        # Flatten to [B*L, H]
         seq_emb = sequence_output.reshape(-1, self.hidden_size)
         pos = pos_emb.reshape(-1, self.hidden_size)
         neg = neg_emb.reshape(-1, self.hidden_size)
         
-        # Compute logits [B*L]
         pos_logits = torch.sum(pos * seq_emb, dim=-1)
         neg_logits = torch.sum(neg * seq_emb, dim=-1)
         
-        # Mask: 只在有效位置计算损失
         istarget = (pos_targets > 0).reshape(-1).float()  # [B*L]
         
-        # Loss (与 TTA4SR 完全一致)
         loss = torch.sum(
             - torch.log(torch.sigmoid(pos_logits) + 1e-24) * istarget -
             torch.log(1 - torch.sigmoid(neg_logits) + 1e-24) * istarget

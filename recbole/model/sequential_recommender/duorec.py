@@ -1,16 +1,6 @@
 # -*- coding: utf-8 -*-
 
-"""
-SASRec
-################################################
 
-Reference:
-    Wang-Cheng Kang et al. "Self-Attentive Sequential Recommendation." in ICDM 2018.
-
-Reference:
-    https://github.com/kang205/SASRec
-
-"""
 
 import torch
 from torch import nn
