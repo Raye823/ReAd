@@ -128,10 +128,7 @@ class HyperTuning(object):
     the best result among these parameters
 
     Note:
-        HyperTuning is based on the hyperopt (https://github.com/hyperopt/hyperopt)
-
-        Thanks to sbrodeur for the exhaustive search code.
-        https://github.com/hyperopt/hyperopt/issues/200
+        HyperTuning is based on the hyperopt library for hyperparameter optimization.
     """
 
     def __init__(

@@ -168,10 +168,10 @@ python run_basic.py --dataset Amazon_Beauty --config_file sasrec.yaml --model SA
 If you find this work useful, please cite our paper:
 
 ```bibtex
-@inproceedings{read2025,
-  title={ReAd: Retrieval-Augmented Recommendation for Sequential Recommendation},
-  author={[Authors]},
-  booktitle={[Conference]},
+@inproceedings{anonymized2025,
+  title={ReAd: Retrieve-then-Adapt: Retrieval-Augmented Test-Time Adaptation for Sequential Recommendation},
+  author={Anonymous Authors},
+  booktitle={},
   year={2025}
 }
 ```
@@ -180,18 +180,12 @@ If you find this work useful, please cite our paper:
 
 ## Acknowledgments
 
-This project is built upon the [RecBole](https://github.com/RUCAIBox/RecBole) framework. We thank the RecBole team for their excellent work.
+This project is built upon the RecBole framework. We thank the RecBole team for their excellent work.
 
 ---
 
 ## License
 
 
----
-
-## Contact
-
-For any questions or issues, please open an issue on GitHub or contact:
-
-- 📧 Email: 
+--- 
 
