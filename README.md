@@ -2,9 +2,9 @@
 
 ## Introduction
 
-This is the code for SIGIR 2026 paper: **ReAd: Retrieve-then-Adapt: Retrieval-Augmented Test-Time Adaptationfor Sequential Recommendation**.
+This is the code for paper: **ReAd: Retrieve-then-Adapt: Retrieval-Augmented Test-Time Adaptationfor Sequential Recommendation**.
 
-> 📄 **Paper**: [Coming Soon]
+> 📄 **Paper**:
 
 ## Environment Dependencies
 
