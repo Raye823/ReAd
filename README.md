@@ -2,7 +2,7 @@
 
 ## Introduction
 
-This is the code for our www 2026 paper: **ReAd: Retrieve-then-Adapt: Retrieval-Augmented Test-Time Adaptationfor Sequential Recommendation**.
+This is the code for SIGIR 2026 paper: **ReAd: Retrieve-then-Adapt: Retrieval-Augmented Test-Time Adaptationfor Sequential Recommendation**.
 
 > 📄 **Paper**: [Coming Soon]
 
@@ -30,7 +30,7 @@ pip install -r requirements.txt
 All datasets should be placed in the `recbole/dataset/` directory. Each dataset must contain at least the following three columns:
 
 ```
-user_id:token    item_id:token    timestamp:float
+user_id:token    item_id:token    rating:float    timestamp:float
 ```
 
 The project includes the **Amazon Beauty** dataset by default. Other datasets need to be imported manually.
@@ -144,21 +144,21 @@ python run_basic.py --dataset Amazon_Beauty --config_file sasrec.yaml --model SA
 
 ```
 ./
-├── recbole/                    # RecBole framework
+├── recbole/   
 │   ├── model/
 │   │   └── sequential_recommender/
-│   │       ├── ttararec.py    # ReAd model implementation
-│   │       ├── duorec.py      # DuoRec baseline
-│   │       └── sasrec.py      # SASRec baseline
-│   ├── dataset/               # Dataset directory
+│   │       ├── ttararec.py
+│   │       ├── duorec.py
+│   │       └── sasrec.py
+│   ├── dataset/
 │   │   └── Amazon_Beauty/
 │   └── utils/
-│       └── ttararec_utils.py  # ReAd evaluation utilities
-├── run_read.py                # Main script for ReAd
-├── run_basic.py              # Script for training baseline
-├── ReAd.yaml                 # ReAd configuration
-├── requirements.txt          # Python dependencies
-└── README.md                 # This file
+│       └── ttararec_utils.py
+├── run_read.py 
+├── run_basic.py 
+├── ReAd.yaml 
+├── requirements.txt 
+└── README.md 
 ```
 
 ---

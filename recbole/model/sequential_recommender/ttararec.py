@@ -16,6 +16,10 @@ import numpy as np
 from recbole.model.abstract_recommender import SequentialRecommender
 from recbole.model.layers import activation_layer, FeedForward
 from recbole.model.sequential_recommender.pretrained_model_loader import PretrainedModelLoader
+from recbole.utils.ttararec_utils import (
+    compute_entropy, compute_kl_loss,
+    build_faiss_index, build_collaborative_knowledge, build_collaborative_knowledge_val
+)
 import torch.nn.functional as F
 
 
@@ -147,24 +151,6 @@ class TTARArec(SequentialRecommender):
             torch.tensor(retrieval_tar_items).to("cuda"),
         )
 
-    def compute_entropy(self, logits):
-        if self.entropy_topn == -1:
-            probs = F.softmax(logits, dim=-1)
-            entropy = -torch.sum(probs * torch.log(probs + 1e-8), dim=-1)
-        else:
-            topn_logits, _ = torch.topk(logits, k=min(self.entropy_topn, logits.size(-1)), dim=-1)
-            probs = F.softmax(topn_logits, dim=-1)
-            entropy = -torch.sum(probs * torch.log(probs + 1e-8), dim=-1)
-        return entropy
-    
-    def compute_alpha_weights(self, logits1, logits2):
-        h1 = self.compute_entropy(logits1)
-        h2 = self.compute_entropy(logits2)
-        exp_h1 = torch.exp(1.0 / (1.0 + h1))
-        exp_h2 = torch.exp(1.0 / (1.0 + h2))
-        alpha = exp_h1 / (exp_h1 + exp_h2)
-        return alpha   
-    
     def compute_retrieval_scores(self, retrieved_item_seqs, retrieved_tar_items, pos_items, item_seq, item_seq_len, batch_seq_len, enhanced_sequences=None):
         batch_size = pos_items.size(0)
         n_retrieved = enhanced_sequences.size(1) 
@@ -190,10 +176,6 @@ class TTARArec(SequentialRecommender):
         _, attn_weights = self.cross_attn(query, key_sequences, value_sequences, need_weights=True, average_attn_weights=False)
         attn_weights = attn_weights.squeeze(2).mean(dim=1)
         return attn_weights
-
-    def compute_kl_loss(self, attention_probs, retrieval_probs):
-        kl_div = F.kl_div(torch.log(attention_probs + 1e-8), retrieval_probs, reduction='batchmean')
-        return kl_div
 
     def calculate_loss(self, interaction):
         item_seq = interaction[self.ITEM_SEQ]
@@ -230,139 +212,30 @@ class TTARArec(SequentialRecommender):
             seq_output, None, None, enhanced_sequences=enhanced_sequences
         ) 
         
-        kl_loss = self.compute_kl_loss(attention_probs, retrieval_probs)
+        kl_loss = compute_kl_loss(attention_probs, retrieval_probs)
 
         total_loss = kl_loss * self.kl_loss_weight + rec_loss 
         return total_loss
     
     def build_collaborative_knowledge(self):
-        print("Building collaborative knowledge base...")
-        seq_emb_knowledge, item_seq_knowledge, tar_emb_knowledge, tar_item_knowledge, user_id_list = None, None, None, None, None
-        item_seq_len_all = None
-        
-        for batch_idx, interaction in enumerate(self.dataset):
-            interaction = interaction.to("cuda")
-            
-            if self.len_lower_bound != -1 or self.len_upper_bound != -1:
-                if self.len_lower_bound != -1 and self.len_upper_bound != -1:
-                    look_up_indices = (interaction[self.ITEM_SEQ_LEN] >= self.len_lower_bound) * \
-                                    (interaction[self.ITEM_SEQ_LEN] <= self.len_upper_bound)
-                elif self.len_upper_bound != -1:
-                    look_up_indices = interaction[self.ITEM_SEQ_LEN] < self.len_upper_bound
-                else:
-                    look_up_indices = interaction[self.ITEM_SEQ_LEN] > self.len_lower_bound
-                    
-                if self.len_bound_reverse:
-                    look_up_indices = ~look_up_indices
-            else:
-                look_up_indices = interaction[self.ITEM_SEQ_LEN] > -1
-            
-            item_seq = interaction[self.ITEM_SEQ][look_up_indices]
-            item_seq_len = interaction[self.ITEM_SEQ_LEN][look_up_indices]
-            item_seq_len_list = list(item_seq_len.detach().cpu().numpy())
-            if isinstance(item_seq_len_all, list):
-                item_seq_len_all.extend(item_seq_len_list)
-            else:
-                item_seq_len_all = item_seq_len_list
-                
-            seq_output = self.forward(item_seq, item_seq_len)
-            tar_items = interaction[self.POS_ITEM_ID][look_up_indices]
-            tar_items_emb = self.get_item_embedding(tar_items)
-            user_id_cans = list(interaction[self.USER_ID][look_up_indices].detach().cpu().numpy())
-            if isinstance(seq_emb_knowledge, np.ndarray):
-                seq_emb_knowledge = np.concatenate((seq_emb_knowledge, seq_output.detach().cpu().numpy()), 0)
-            else:
-                seq_emb_knowledge = seq_output.detach().cpu().numpy()
-            if isinstance(item_seq_knowledge, np.ndarray):
-                item_seq_knowledge = np.concatenate((item_seq_knowledge, item_seq.detach().cpu().numpy()), 0)
-            else:
-                item_seq_knowledge = item_seq.detach().cpu().numpy()
-            if isinstance(tar_emb_knowledge, np.ndarray):
-                tar_emb_knowledge = np.concatenate((tar_emb_knowledge, tar_items_emb.detach().cpu().numpy()), 0)
-            else:
-                tar_emb_knowledge = tar_items_emb.detach().cpu().numpy()
-            if isinstance(tar_item_knowledge, np.ndarray):
-                tar_item_knowledge = np.concatenate((tar_item_knowledge, tar_items.detach().cpu().numpy()), 0)
-            else:
-                tar_item_knowledge = tar_items.detach().cpu().numpy()
-            if isinstance(user_id_list, list):
-                user_id_list.extend(user_id_cans)
-            else:
-                user_id_list = user_id_cans
-        self.user_id_list = user_id_list
-        self.item_seq_len_all = item_seq_len_all
-        self.seq_emb_knowledge = seq_emb_knowledge
-        self.item_seq_knowledge = item_seq_knowledge
-        self.tar_emb_knowledge = tar_emb_knowledge
-        self.tar_item_knowledge = tar_item_knowledge
+        results = build_collaborative_knowledge(self, self.dataset, device="cuda")
+        self.seq_emb_knowledge, self.item_seq_knowledge, self.tar_emb_knowledge, \
+        self.tar_item_knowledge, self.user_id_list, self.item_seq_len_all = results
         
         self._build_faiss_index()
         self.knowledge_built = True
-        print(f"Collaborative knowledge base built: {len(user_id_list)} samples")
 
     def build_collaborative_knowledge_val(self, val_dataset):
-        print("Building validation collaborative knowledge base...")
+        results = build_collaborative_knowledge_val(self, val_dataset, device="cuda")
+        self.seq_emb_knowledge, self.item_seq_knowledge, self.tar_emb_knowledge, \
+        self.tar_item_knowledge, self.user_id_list, self.item_seq_len_all = results
         
-        if not hasattr(self, 'seq_emb_knowledge') or self.seq_emb_knowledge is None:
-            raise ValueError("Training knowledge base not built, please call build_collaborative_knowledge() first")
-        
-        print("Reusing training knowledge base...")
-        seq_emb_knowledge = self.seq_emb_knowledge.copy()
-        item_seq_knowledge = self.item_seq_knowledge.copy()
-        tar_emb_knowledge = self.tar_emb_knowledge.copy()
-        tar_item_knowledge = self.tar_item_knowledge.copy()
-        user_id_list = self.user_id_list.copy()
-        item_seq_len_all = self.item_seq_len_all.copy()
-        
-        
-        for batch_idx, batched_data in enumerate(val_dataset):
-            interaction, history_index, swap_row, swap_col_after, swap_col_before = batched_data
-            interaction = interaction.to("cuda")
-            item_seq = interaction[self.ITEM_SEQ]
-            item_seq_len = interaction[self.ITEM_SEQ_LEN]
-            item_seq_len_list = list(item_seq_len.detach().cpu().numpy())
-            item_seq_len_all.extend(item_seq_len_list)
-
-            seq_output = self.forward(item_seq, item_seq_len)
-            tar_items = interaction[self.POS_ITEM_ID]
-            tar_items_emb = self.get_item_embedding(tar_items)
-            user_id_cans = list(interaction[self.USER_ID].detach().cpu().numpy())
-            
-            seq_emb_knowledge = np.concatenate((seq_emb_knowledge, seq_output.detach().cpu().numpy()), 0)
-            item_seq_knowledge = np.concatenate((item_seq_knowledge, item_seq.detach().cpu().numpy()), 0)
-            tar_emb_knowledge = np.concatenate((tar_emb_knowledge, tar_items_emb.detach().cpu().numpy()), 0)
-            tar_item_knowledge = np.concatenate((tar_item_knowledge, tar_items.detach().cpu().numpy()), 0)
-            user_id_list.extend(user_id_cans)
-                
-        self.user_id_list = user_id_list
-        self.item_seq_len_all = item_seq_len_all
-        self.seq_emb_knowledge = seq_emb_knowledge
-        self.item_seq_knowledge = item_seq_knowledge
-        self.tar_emb_knowledge = tar_emb_knowledge
-        self.tar_item_knowledge = tar_item_knowledge
         self._build_faiss_index()
         self.knowledge_built = True
-        print(f"Validation knowledge base built: {len(user_id_list)} samples")
 
     def _build_faiss_index(self):
-        d = self.hidden_size
-        nlist = 128
-        
-        seq_emb_knowledge_copy = np.array(self.seq_emb_knowledge, copy=True)
-        normalize_L2(seq_emb_knowledge_copy)
-        seq_emb_quantizer = faiss.IndexFlatL2(d) 
-        self.seq_emb_index = faiss.IndexIVFFlat(seq_emb_quantizer, d, nlist, faiss.METRIC_INNER_PRODUCT) 
-        self.seq_emb_index.train(seq_emb_knowledge_copy)
-        self.seq_emb_index.add(seq_emb_knowledge_copy)    
-        self.seq_emb_index.nprobe = self.nprobe
-
-        tar_emb_knowledge_copy = np.array(self.tar_emb_knowledge, copy=True)
-        normalize_L2(tar_emb_knowledge_copy)
-        tar_emb_quantizer = faiss.IndexFlatL2(d) 
-        self.tar_emb_index = faiss.IndexIVFFlat(tar_emb_quantizer, d, nlist, faiss.METRIC_INNER_PRODUCT) 
-        self.tar_emb_index.train(tar_emb_knowledge_copy)
-        self.tar_emb_index.add(tar_emb_knowledge_copy) 
-        self.tar_emb_index.nprobe = self.nprobe
+        self.seq_emb_index = build_faiss_index(self.seq_emb_knowledge, self.hidden_size, self.nprobe)
+        self.tar_emb_index = build_faiss_index(self.tar_emb_knowledge, self.hidden_size, self.nprobe)
 
     def enable_retrieval(self):
         self.use_retrieval = True
@@ -385,7 +258,7 @@ class TTARArec(SequentialRecommender):
             alpha = self.fusion_weight
             alpha_expanded = torch.tensor(alpha).to(logits1.device)
         else:
-            alpha = self.compute_alpha_weights(logits1, logits2)
+            alpha = compute_alpha_weights(logits1, logits2, self.entropy_topn, self.n_items)
             alpha_expanded = alpha.unsqueeze(-1)
         
         fused_logits = logits1 * alpha_expanded + logits2 * (1 - alpha_expanded)
